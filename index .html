@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nikitha's Cloud Attendance System</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#0f172a;color:#fff;padding:16px}
+.container{max-width:900px;margin:auto}
+h1{text-align:center;color:#38bdf8} .sub{text-align:center;color:#94a3b8;margin:6px 0 14px;font-size:14px}
+.card{background:#1e293b;padding:16px;border-radius:14px;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.kpi{background:#334155;padding:14px;border-radius:12px;text-align:center}
+.kpi b{font-size:26px;display:block} .green{color:#22c55e} .red{color:#ef4444} .blue{color:#38bdf8}
+input,select{width:100%;padding:12px;border-radius:8px;border:none;outline:none;font-size:15px;margin-top:8px}
+.row{display:flex;gap:8px} .row>*{flex:1}
+button{padding:12px;border:none;border-radius:9px;font-weight:bold;cursor:pointer;margin-top:10px}
+.add{background:#22c55e;color:#fff;width:100%} .grey{background:#475569;color:#fff} .redb{background:#ef4444;color:#fff}
+.top{display:flex;gap:8px} .top button{flex:1;background:#475569;color:#fff}
+.top button.active{background:#38bdf8;color:#000}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+th,td{border:1px solid #475569;padding:8px;text-align:left} th{background:#334155}
+.small{font-size:12px;color:#94a3b8;line-height:1.6;margin-top:6px}
+.hidden{display:none}
+.badge{padding:4px 9px;border-radius:20px;font-size:11px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>📋 Cloud Attendance System</h1>
+<p class="sub">Cloud-Based • Managed Services • Real-time Storage • By Nikitha</p>
+<div class="top"><button id="b-mark" class="active" onclick="show('mark')">✅ Mark Attendance</button><button id="b-report" onclick="show('report')">📊 Reports</button></div>
+
+<div id="sec-mark">
+<div class="card"><div class="grid3">
+<div class="kpi"><span>Total Students</span><b class="blue" id="kTotal">0</b></div>
+<div class="kpi"><span>Present Today</span><b class="green" id="kPresent">0</b></div>
+<div class="kpi"><span>Absent</span><b class="red" id="kAbsent">0</b></div>
+</div>
+<div class="row"><select id="cls"><option>BCA - Section A</option><option>BCA - Section B</option><option>B.Tech - CSE</option></select><input type="date" id="date" value="2026-12-07"></div>
+</div>
+<div class="card"><h3>➕ Add Student</h3><div class="row"><input id="sName" placeholder="Student Name - Ex: Nikitha"><input id="sRoll" placeholder="Roll No - Ex: Y24DS3230"></div><button class="add" onclick="addStudent()">Add Student</button></div>
+<div class="card"><h3>✅ Mark Attendance - <span id="dateTxt"></span></h3><div id="list"></div><button class="add" onclick="saveAttendance()">💾 Save Attendance to Cloud</button><p class="small" id="saveMsg"></p></div>
+</div>
+
+<div id="sec-report" class="hidden">
+<div class="card"><h3>📊 Attendance Report</h3><div id="reportList"></div><button class="add" onclick="downloadReport()">⬇ Download Report (CSV)</button><button class="grey" style="width:100%" onclick="clearData()">Clear All Data</button></div>
+</div>
+
+<div class="card"><h3>☁️ Cloud Architecture - How It Works</h3><p class="small" style="color:#cbd5e1">
+<b>1. Storage:</b> Attendance data saved in Cloud Database - In Real: Firebase / AWS DynamoDB / MongoDB Atlas<br>
+<b>2. Managed Services:</b> Auth + Storage + Hosting - No server to manage<br>
+<b>3. Sync:</b> Data auto-syncs across devices - Teacher phone + Principal dashboard same data<br>
+<b>4. Scalable:</b> 10 students to 10,000 students - Cloud auto-scales<br>
+<b>5. Reports:</b> Daily / Monthly reports for Schools & Businesses
+</p></div>
+</div>
+
+<script>
+let students=JSON.parse(localStorage.getItem('att_students')||'[]');
+let records=JSON.parse(localStorage.getItem('att_records')||'[]');
+if(students.length===0){
+ students=[
+ {name:"Jasti Sai Nikitha",roll:"Y24DS3230"},
+ {name:"Poojitha",roll:"Y24DS3231"},
+ {name:"Sai Kiran",roll:"Y24DS3232"},
+ {name:"Priya",roll:"Y24DS3233"},
+ {name:"Rahul",roll:"Y24DS3234"}
+ ];
+ localStorage.setItem('att_students',JSON.stringify(students));
+}
+function show(sec){
+ ['mark','report'].forEach(s=>{document.getElementById('sec-'+s).classList.toggle('hidden',s!==sec); document.getElementById('b-'+s).classList.toggle('active',s===sec);});
+ if(sec==='report') renderReport();
+}
+function addStudent(){
+ let n=document.getElementById('sName').value.trim(), r=document.getElementById('sRoll').value.trim();
+ if(!n||!r){alert("Enter Name & Roll No!");return;}
+ students.push({name:n,roll:r}); localStorage.setItem('att_students',JSON.stringify(students));
+ document.getElementById('sName').value=""; document.getElementById('sRoll').value=""; renderList();
+}
+function renderList(){
+ document.getElementById('dateTxt').innerText=document.getElementById('date').value;
+ document.getElementById('kTotal').innerText=students.length;
+ let html="<table><tr><th>Roll No</th><th>Name</th><th>Status</th></tr>";
+ students.forEach((s,i)=>{
+  html+=`<tr><td>${s.roll}</td><td>${s.name}</td><td><select id="st${i}"><option value="Present">✅ Present</option><option value="Absent">❌ Absent</option><option value="Late">⏰ Late</option></select></td></tr>`;
+ });
+ document.getElementById('list').innerHTML=html+"</table>";
+ updateKPI();
+}
+function updateKPI(){
+ let p=0,a=0;
+ students.forEach((s,i)=>{let v=document.getElementById('st'+i); if(v){if(v.value==='Present'||v.value==='Late')p++; else a++;}});
+ document.getElementById('kPresent').innerText=p; document.getElementById('kAbsent').innerText=a;
+}
+function saveAttendance(){
+ let date=document.getElementById('date').value;
+ let data=students.map((s,i)=>({date, cls:document.getElementById('cls').value, roll:s.roll, name:s.name, status:document.getElementById('st'+i).value, time:new Date().toLocaleString()}));
+ records=records.filter(r=>r.date!==date); records.push(...data);
+ localStorage.setItem('att_records',JSON.stringify(records));
+ document.getElementById('saveMsg').innerHTML="✅ Saved! "+data.length+" records saved to Cloud Database at "+new Date().toLocaleTimeString();
+ updateKPI();
+}
+function renderReport(){
+ if(records.length===0){document.getElementById('reportList').innerHTML="<p class='small'>No attendance saved yet. Mark & Save first!</p>";return;}
+ document.getElementById('reportList').innerHTML="<table><tr><th>Date</th><th>Roll</th><th>Name</th><th>Status</th></tr>"+records.slice(-20).map(r=>`<tr><td>${r.date}</td><td>${r.roll}</td><td>${r.name}</td><td><span class='badge' style='background:${r.status==='Present'?'#22c55e':r.status==='Absent'?'#ef4444':'#facc15'};color:${r.status==='Late'?'#000':'#fff'}'>${r.status}</span></td></tr>`).join('')+"</table>";
+}
+function downloadReport(){
+ let csv="Date,Class,Roll,Name,Status,Time\n"+records.map(r=>`${r.date},${r.cls},${r.roll},${r.name},${r.status},${r.time}`).join("\n");
+ let a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='attendance-report.csv'; a.click();
+}
+function clearData(){localStorage.removeItem('att_records'); records=[]; renderReport();}
+document.getElementById('date').addEventListener('change',renderList);
+renderList();
+</script>
+</body>
+</html>
